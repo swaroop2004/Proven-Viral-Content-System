@@ -94,7 +94,7 @@ Present to user:
 >
 > Proceed? This will spend credits. **(yes / no / adjust params)**
 
-**Never submit without explicit yes.**
+**Never submit without explicit yes.** If this job could trigger [Auto Reload](https://docs.magichour.ai/billing/overview#auto-reload), get separate approval for the credit pack purchase before submitting. If unsure, ask the user to check their settings first.
 
 ## Submit generation
 
@@ -106,12 +106,14 @@ python scripts/magichour_video.py generate \
 ```
 
 Script will:
-1. POST `/v1/text-to-video`
+1. POST `/v1/text-to-video` and save `create_response.id` in the run's `manifest.json`
 2. Poll `GET /v1/video-projects/{id}` (~5s intervals, bounded timeout)
 3. Download MP4 to `projects/<slug>/output/<timestamp>/`
-4. Save manifest with prompts, params, credits_charged, download URL
+4. Update the manifest with status, credits charged, and local download paths
 
 ## After generation
+
+Confirm the file was saved before reporting success.
 
 > Video saved to `projects/<slug>/output/<timestamp>/output.mp4`
 > Credits charged: **[final]** (initial estimate was **[initial]**)
@@ -126,15 +128,15 @@ Script will:
 | Status | Action |
 |--------|--------|
 | 401 | Invalid API key — check `.env` |
-| 402 | Insufficient credits — link to https://magichour.ai/pricing |
+| 402 | Check the API message for insufficient credits or a plan restriction. |
 | 422 | Invalid params — adjust model/duration/resolution |
 | Job error | Show error from API; failed jobs are refunded |
-| Timeout | Suggest checking Developer Hub; offer retry |
+| Timeout or interrupted download | Use `create_response.id` from the run's manifest to [check the same project](https://docs.magichour.ai/api-reference/video-projects/get-video-details). When complete, download from `downloads[].url`. If the ID is missing, check the account's project history. Do not rerun `generate`. |
 
 ## Rules
 
 - Always preview before generate.
-- Always require `--confirm-spend` or explicit user yes.
+- Always require an explicit user yes and `--confirm-spend`.
 - Download promptly — URLs expire (~24h).
 - Do not expose API key in logs or manifests.
 - Re-check model capabilities from docs when params fail validation.

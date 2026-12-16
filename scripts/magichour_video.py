@@ -333,17 +333,20 @@ def cmd_generate(args: argparse.Namespace) -> int:
         print(str(exc))
         return 1
     project_id = create_resp.get("id")
+    if not project_id:
+        print("No project ID returned. Check Magic Hour before submitting another job.", file=sys.stderr)
+        return 1
     initial_credits = create_resp.get("credits_charged")
     manifest["create_response"] = {
         "id": project_id,
         "credits_charged_initial": initial_credits,
     }
-    print(f"Job created: {project_id} (initial credits: {initial_credits})")
+    print(f"Job created: {project_id} (initial credits: {initial_credits})", flush=True)
+    write_json_atomic(run_dir / "manifest.json", manifest)
     try:
         details, history = poll_until_complete(api_key, project_id)
     except MagicHourError as exc:
         manifest["error"] = str(exc)
-        manifest["status_history"] = manifest.get("status_history", [])
         write_json_atomic(run_dir / "manifest.json", manifest)
         print(str(exc))
         return 1
@@ -363,6 +366,11 @@ def cmd_generate(args: argparse.Namespace) -> int:
         download_file(url, dest)
         downloaded.append(rel_path(dest))
     manifest["downloads"] = downloaded
+    if not downloaded:
+        manifest["error"] = f"No download URL. Check video project {project_id} again."
+        write_json_atomic(run_dir / "manifest.json", manifest)
+        print(manifest["error"], file=sys.stderr)
+        return 1
     manifest["completed_at"] = utc_now_iso()
     write_json_atomic(run_dir / "manifest.json", manifest)
     print(json.dumps(manifest, indent=2))

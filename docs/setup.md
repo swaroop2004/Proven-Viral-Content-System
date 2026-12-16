@@ -199,7 +199,8 @@ User project folders (except `_example`) are gitignored by default.
 |-------|-----|
 | `MAGIC_HOUR_API_KEY is not configured` | Copy `.env.example` → `.env`, get key from [Magic Hour](https://manicule.link/srp) (coupon **`FIRSTAPI`**) |
 | `401 Unauthorized` | Invalid or expired API key |
-| `402 Payment Required` | Insufficient credits — [add credits](https://magichour.ai/pricing) |
+| `402 Payment Required` | Check the API message for insufficient credits or a plan restriction. |
+| Interrupted render or download | Use `create_response.id` in the run's `manifest.json` to [retrieve the same video](https://docs.magichour.ai/api-reference/video-projects/get-video-details). Check project history if no ID was returned. Running `generate` again can spend credits twice. |
 | `422 Unprocessable` | Invalid model/duration/resolution combo — check Magic Hour docs |
 | `end_seconds not supported` | Pick a duration allowed for the selected model |
 | `Refusing to generate without --confirm-spend` | Agent must get your explicit yes before calling generate |
@@ -220,6 +221,7 @@ User project folders (except `_example`) are gitignored by default.
 ## Credit usage transparency
 
 - `preview --estimate` uses your API key to check the price without spending credits. The estimate does not check your balance or plan eligibility.
+- If [Auto Reload](https://docs.magichour.ai/billing/overview#auto-reload) is on, spending credits can trigger a purchase on your saved payment method. Approve any potential purchase separately before generation.
 - Initial credits appear in the create response; final credits may differ after render.
 - Failed jobs are refunded per Magic Hour policy.
 - Use the [API cost calculator](https://magichour.ai/api#api-cost-calculator) for planning.
