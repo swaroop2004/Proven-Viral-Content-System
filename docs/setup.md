@@ -150,14 +150,15 @@ Get your [Magic Hour](https://manicule.link/srp) API key to enable `/generate`. 
 
 | Endpoint | Purpose |
 |----------|---------|
+| `GET /v1/estimate/video` | Check the submission cost without creating a video |
 | `POST /v1/text-to-video` | Create video job |
 | `GET /v1/video-projects/{id}` | Poll status + download URL |
 
 Generation flow:
 
 ```bash
-# Preview (free)
-python scripts/magichour_video.py preview --project <slug> --idea ideas/<file>.json
+# Preview with a credit estimate (omit --estimate to stay offline)
+python scripts/magichour_video.py preview --project <slug> --idea ideas/<file>.json --estimate
 
 # Generate (billable — requires confirmation flag)
 python scripts/magichour_video.py generate --project <slug> --idea ideas/<file>.json --confirm-spend
@@ -165,9 +166,9 @@ python scripts/magichour_video.py generate --project <slug> --idea ideas/<file>.
 
 ### MCP (optional — documentation only)
 
-The official Magic Hour MCP server exposes **documentation**, not generation APIs.
+The server at `https://docs.magichour.ai/mcp` lets you look up models, parameters, and pricing. The Python helper uses the REST API for estimates and generation.
 
-Use it when you need current model lists, parameter constraints, or pricing docs during a session.
+To create media in an MCP client, follow the [Magic Hour connection guide](https://docs.magichour.ai/integration/model-context-protocol) for `https://mcp.magichour.ai/`.
 
 **Do not** configure MCP as a substitute for `MAGIC_HOUR_API_KEY`.
 
@@ -218,7 +219,7 @@ User project folders (except `_example`) are gitignored by default.
 
 ## Credit usage transparency
 
-- There is **no estimate-only API**. Pre-generation estimates are labeled **best-effort**.
+- `preview --estimate` uses your API key to check the price without spending credits. The estimate does not check your balance or plan eligibility.
 - Initial credits appear in the create response; final credits may differ after render.
 - Failed jobs are refunded per Magic Hour policy.
 - Use the [API cost calculator](https://magichour.ai/api#api-cost-calculator) for planning.

@@ -2,7 +2,7 @@
 name: generate
 description: >-
   Generate viral video content via Magic Hour text-to-video API. Builds detailed
-  prompts from project ideas, shows best-effort credit estimate, requires spend
+  prompts from project ideas, checks the credit estimate, requires spend
   confirmation, polls job status, and saves outputs. Use when the user runs
   /generate or wants to create videos from saved ideas.
 disable-model-invocation: true
@@ -79,16 +79,18 @@ For text-to-video, inputs are usually not required. If using image-to-video in f
 ```bash
 python scripts/magichour_video.py preview \
   --project <slug> \
-  --idea ideas/<idea-file>.json
+  --idea ideas/<idea-file>.json \
+  --estimate
 ```
+
+Use `credit_estimate.value` from the preview. If the lookup fails, stop and explain the error. Run the estimate again after any settings change. Omit `--estimate` for an offline preview without a price.
 
 Present to user:
 
 > **Generation preview**
 > - Prompt: [truncated prompt]
 > - Model: [model], [duration]s, [aspect_ratio], [resolution], audio: [on/off]
-> - **Credit estimate (best-effort):** ~[X] credits *(final charge may differ after render)*
-> - Source: Magic Hour pricing docs / create response
+> - **Estimated cost at submission** is [X] credits. This estimate does not check your plan or balance.
 >
 > Proceed? This will spend credits. **(yes / no / adjust params)**
 
