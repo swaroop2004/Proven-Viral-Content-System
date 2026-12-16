@@ -7,4 +7,4 @@ disable-model-invocation: true
 
 # Generate (Claude Code)
 
-Read and follow: **[.agents/skills/generate/SKILL.md](../../.agents/skills/generate/SKILL.md)**
+Read and follow: **[.agents/skills/generate/SKILL.md](../../../.agents/skills/generate/SKILL.md)**

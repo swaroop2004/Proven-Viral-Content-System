@@ -8,6 +8,7 @@ import json
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -154,14 +155,25 @@ def build_preview_manifest(
         "credit_estimate": {
             "value": None,
             "confidence": "unknown",
-            "note": (
-                "Best-effort: Magic Hour has no estimate-only API. "
-                "Exact credits are returned on job creation and may adjust after render. "
-                "See https://magichour.ai/api#api-cost-calculator"
-            ),
+            "note": "Run preview with --estimate to check credits without creating a video.",
         },
         "generated_at": utc_now_iso(),
     }
+
+
+def estimate_video_credits(api_key: str, body: dict[str, Any]) -> int:
+    query = urllib.parse.urlencode({
+        "tool": "text-to-video",
+        "end_seconds": body["end_seconds"],
+        "model": body["model"],
+        "resolution": body["resolution"],
+        "audio": str(body["audio"]).lower(),
+    })
+    status, data = _request("GET", f"{API_BASE}/estimate/video?{query}", api_key=api_key)
+    credits = data.get("estimated_credits") if isinstance(data, dict) else None
+    if status != 200 or type(credits) is not int:
+        raise MagicHourError(f"Magic Hour returned no estimate (HTTP {status}).")
+    return credits
 
 
 def create_video(api_key: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -255,6 +267,24 @@ def cmd_preview(args: argparse.Namespace) -> int:
     if profile_file.exists():
         profile = read_json(profile_file)
     manifest = build_preview_manifest(args.project, idea_path, idea, profile)
+    if args.estimate and not manifest["validation_errors"] and not manifest["missing_inputs"]:
+        api_key = get_api_key()
+        if not api_key or api_key == "your_api_key_here":
+            print("Set MAGIC_HOUR_API_KEY or omit --estimate for an offline preview.", file=sys.stderr)
+            return 1
+        try:
+            credits = estimate_video_credits(api_key, manifest["request"])
+        except MagicHourError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        except (urllib.error.URLError, TimeoutError, ValueError):
+            print("Could not read the credit estimate from Magic Hour.", file=sys.stderr)
+            return 1
+        manifest["credit_estimate"] = {
+            "value": credits,
+            "confidence": "api",
+            "note": "Magic Hour estimates the submission cost. Plan access and balance are checked separately.",
+        }
     print(json.dumps(manifest, indent=2))
     if manifest["validation_errors"]:
         return 1
@@ -303,17 +333,20 @@ def cmd_generate(args: argparse.Namespace) -> int:
         print(str(exc))
         return 1
     project_id = create_resp.get("id")
+    if not project_id:
+        print("No project ID returned. Check Magic Hour before submitting another job.", file=sys.stderr)
+        return 1
     initial_credits = create_resp.get("credits_charged")
     manifest["create_response"] = {
         "id": project_id,
         "credits_charged_initial": initial_credits,
     }
-    print(f"Job created: {project_id} (initial credits: {initial_credits})")
+    print(f"Job created: {project_id} (initial credits: {initial_credits})", flush=True)
+    write_json_atomic(run_dir / "manifest.json", manifest)
     try:
         details, history = poll_until_complete(api_key, project_id)
     except MagicHourError as exc:
         manifest["error"] = str(exc)
-        manifest["status_history"] = manifest.get("status_history", [])
         write_json_atomic(run_dir / "manifest.json", manifest)
         print(str(exc))
         return 1
@@ -333,6 +366,11 @@ def cmd_generate(args: argparse.Namespace) -> int:
         download_file(url, dest)
         downloaded.append(rel_path(dest))
     manifest["downloads"] = downloaded
+    if not downloaded:
+        manifest["error"] = f"No download URL. Check video project {project_id} again."
+        write_json_atomic(run_dir / "manifest.json", manifest)
+        print(manifest["error"], file=sys.stderr)
+        return 1
     manifest["completed_at"] = utc_now_iso()
     write_json_atomic(run_dir / "manifest.json", manifest)
     print(json.dumps(manifest, indent=2))
@@ -346,9 +384,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_key = sub.add_parser("check-key", help="Verify MAGIC_HOUR_API_KEY is set")
     p_key.set_defaults(func=cmd_check_key)
 
-    p_preview = sub.add_parser("preview", help="Preview generation manifest (no API call)")
+    p_preview = sub.add_parser("preview", help="Preview settings offline or request a credit estimate")
     p_preview.add_argument("--project", required=True)
     p_preview.add_argument("--idea", required=True, help="Path to idea JSON under project ideas/")
+    p_preview.add_argument(
+        "--estimate", action="store_true", help="Check the price without spending credits"
+    )
     p_preview.set_defaults(func=cmd_preview)
 
     p_gen = sub.add_parser("generate", help="Submit generation job (billable)")

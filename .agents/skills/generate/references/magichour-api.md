@@ -8,6 +8,7 @@ Source: https://docs.magichour.ai/api-reference/video-projects/text-to-video
 
 | Action | Method | URL |
 |--------|--------|-----|
+| Estimate | GET | `https://api.magichour.ai/v1/estimate/video` |
 | Create | POST | `https://api.magichour.ai/v1/text-to-video` |
 | Poll | GET | `https://api.magichour.ai/v1/video-projects/{id}` |
 
@@ -63,9 +64,9 @@ Models have discrete duration values, not continuous ranges. Examples (Aug 2026)
 
 ## Credit estimation
 
-- No official preflight/estimate-only endpoint.
-- Best-effort: use `credits_charged` from create response after submission, or Magic Hour web calculator: https://magichour.ai/api#api-cost-calculator
-- Label all pre-submit estimates as **best-effort**.
+- Use `preview --estimate` before asking for approval. It sends `tool=text-to-video` and the request's `end_seconds`, `model`, `resolution`, and `audio` to the estimate endpoint. The prompt stays local.
+- The response field `estimated_credits` gives the cost at submission. It does not confirm plan access or available credits.
+- For offline planning, see the [Magic Hour API cost calculator](https://magichour.ai/api#api-cost-calculator).
 - Failed jobs are refunded.
 
 ## Polling guidance
